@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZepHub</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.42.0/dist/umd/supabase.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #05070a;
+            --bg-nav: rgba(13, 17, 23, 0.8);
+            --primary: #7e94ff;
+            --primary-glow: rgba(126, 148, 255, 0.3);
+            --discord: #5865F2;
+            --text-main: #ffffff;
+            --text-dim: #94a3b8;
+            --card-bg: rgba(17, 24, 39, 0.7);
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        body { 
+            background-color: var(--bg-body); 
+            color: var(--text-main); 
+            background-image: radial-gradient(circle at 50% -20%, #1e293b 0%, #05070a 60%); 
+            background-attachment: fixed; 
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Navbar Styling from image_6a79a8.png */
+        .navbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 8%; background: var(--bg-nav); border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px);
+        }
+        .logo { font-weight: 800; font-size: 1.2rem; color: #fff; text-decoration: none; cursor: pointer; }
+        .logo span { color: var(--primary); }
+        .nav-center { display: flex; gap: 20px; position: absolute; left: 50%; transform: translateX(-50%); }
+        .nav-link { color: var(--text-dim); text-decoration: none; font-size: 13px; font-weight: 600; transition: 0.3s; cursor: pointer; }
+        .nav-link.active { color: #fff; border-bottom: 2px solid var(--primary); padding-bottom: 4px; }
+
+        .container { max-width: 1100px; margin: 0 auto; padding: 0 5% 40px; flex: 1; width: 100%; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease; }
+
+        .search-container { display: flex; justify-content: center; margin: 25px 0; }
+        .search-bar {
+            width: 100%; max-width: 400px; padding: 10px 16px;
+            background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+            border-radius: 12px; color: white; font-size: 14px; outline: none;
+            transition: all 0.3s ease; backdrop-filter: blur(10px);
+        }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; width: 100%; }
+        
+        .card { 
+            background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; 
+            overflow: hidden; transition: 0.4s; backdrop-filter: blur(10px); 
+            display: flex; flex-direction: column; position: relative;
+        }
+        .card-img { width: 100%; height: 160px; object-fit: cover; background: #0a0e17; border-bottom: 1px solid var(--border); }
+        .card-content { padding: 16px; flex-grow: 1; display: flex; flex-direction: column; }
+
+        .badge { font-size: 10px; padding: 4px 8px; border-radius: 6px; font-weight: 800; text-transform: uppercase; margin-bottom: 8px; display: inline-block; border: 1px solid; }
+        
+        .btn-action { 
+            background: var(--primary); color: #000; padding: 10px; width: 100%;
+            border-radius: 10px; font-weight: 700; border: none; cursor: pointer; 
+            margin-top: 8px; font-size: 11px; text-transform: uppercase; transition: 0.3s;
+        }
+        .btn-discord { background: var(--discord); color: white; }
+        .btn-login { background: var(--primary); color: #000; padding: 8px 18px; border-radius: 10px; font-weight: 700; border: none; cursor: pointer; font-size: 10px; text-transform: uppercase; }
+
+        .modal { 
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            background: #0f172a; padding: 25px; border-radius: 20px; 
+            border: 1px solid var(--border); z-index: 1001; width: 350px; display: none; 
+        }
+        .modal input, .modal select, .modal textarea { width: 100%; padding: 10px; background: #080a0c; border: 1px solid var(--border); border-radius: 10px; color: #fff; margin-bottom: 10px; outline: none; }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); z-index: 1000; display: none; }
+        #toast { position: fixed; bottom: 20px; right: 20px; background: var(--primary); color: #000; padding: 12px 20px; border-radius: 10px; opacity: 0; transition: 0.4s; font-weight: 700; }
+        
+        .admin-controls { display: flex; justify-content: center; gap: 15px; margin-top: 10px; font-size: 11px; font-weight: 700; }
+        
+        /* Footer from image_6a8872.png */
+        .footer { padding: 40px 8% 20px; text-align: center; margin-top: auto; border-top: 1px solid var(--border); background: rgba(0,0,0,0.3); }
+        .footer-text { color: var(--text-dim); font-size: 12px; margin-bottom: 5px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="logo" onclick="switchTab('scripts')">ZEP<span>HUB</span></div>
+    <div class="nav-center">
+        <a onclick="switchTab('scripts')" id="nav-scripts" class="nav-link active">Scripts</a>
+        <a onclick="switchTab('executors')" id="nav-executors" class="nav-link">Executors</a>
+        <a onclick="switchTab('info')" id="nav-info" class="nav-link">Information</a>
+    </div>
+    <div id="nav-auth"></div>
+</nav>
+
+<div class="container">
+    <div class="search-container">
+        <input type="text" id="global-search" class="search-bar" placeholder="Search..." oninput="filterItems()">
+    </div>
+
+    <div id="tab-scripts" class="tab-content active">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2>Global Scripts</h2>
+            <button class="btn-login" id="add-script-btn" style="display:none;" onclick="openModal('script-modal')">+ POST</button>
+        </div>
+        <div class="grid" id="script-grid"></div>
+    </div>
+
+    <div id="tab-executors" class="tab-content">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2>Executors</h2>
+            <button class="btn-login" id="add-exec-btn" style="display:none;" onclick="openModal('exec-modal')">+ ADD</button>
+        </div>
+        <div class="grid" id="exec-grid"></div>
+    </div>
+
+    <div id="tab-info" class="tab-content">
+        <div style="background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 25px;">
+            <h2 style="color: var(--primary); margin-bottom: 8px;">Support</h2>
+            <p style="color: var(--text-dim); margin-bottom: 20px;">Join our official Discord community for help, updates, and script suggestions.</p>
+            <button class="btn-action btn-discord" style="width:auto; padding:10px 25px;" onclick="window.open('https://discord.gg/W3gnTEK94H')">JOIN DISCORD SERVER</button>
+        </div>
+    </div>
+</div>
+
+<footer class="footer">
+    <p class="footer-text">Providing the best scripts and executors since 2026.</p>
+    <p style="font-weight: 700; font-size: 13px;">© 2026 ZepHub. All Rights Reserved.</p>
+</footer>
+
+<div class="overlay" id="overlay" onclick="closeModals()"></div>
+
+<div class="modal" id="login-modal">
+    <h3>Admin Access</h3>
+    <input type="password" id="admin-key-input" placeholder="Secret Key">
+    <button class="btn-action" onclick="handleAdminLogin()">Login</button>
+</div>
+
+<div class="modal" id="script-modal">
+    <h3 id="script-modal-title">New Script</h3>
+    <input type="hidden" id="edit-script-id">
+    <input type="text" id="new-title" placeholder="Script Name">
+    <input type="text" id="new-img" placeholder="Preview Image URL">
+    <select id="new-script-status">
+        <option value="Working">Working</option>
+        <option value="Hot">Hot</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Patched">Patched</option>
+        <option value="Risky">Risky</option>
+        <option value="Discontinued">Discontinued</option>
+    </select>
+    <textarea id="new-code" placeholder="Loadstring..." rows="4"></textarea>
+    <button class="btn-action" onclick="saveItem('scripts')">Save Script</button>
+</div>
+
+<div class="modal" id="exec-modal">
+    <h3 id="exec-modal-title">Add Executor</h3>
+    <input type="hidden" id="edit-exec-id">
+    <input type="text" id="exec-name" placeholder="Name">
+    <input type="text" id="exec-img" placeholder="Logo URL">
+    <input type="text" id="exec-link" placeholder="Download Link">
+    <input type="text" id="exec-discord" placeholder="Discord Link">
+    <input type="text" id="exec-platform" placeholder="Platforms (PC, Android)">
+    <select id="exec-status">
+        <option value="Working">Working</option>
+        <option value="Hot">Hot</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Patched">Patched</option>
+        <option value="Risky">Risky</option>
+        <option value="Discontinued">Discontinued</option>
+    </select>
+    <button class="btn-action" onclick="saveItem('executors')">Save Executor</button>
+</div>
+
+<div id="toast">Copied!</div>
+
+<script>
+    const SUPABASE_URL = 'https://kidxlijoululdahsmzuw.supabase.co'; 
+    const SUPABASE_KEY = 'sb_publishable_6VRcdB8H5NJ3DDNX55E9Bg_j_TiZoTo';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const MASTER_KEY = "Z-0001-0002-0002";
+    let isAdmin = localStorage.getItem("zep_admin") === "true";
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        document.getElementById(`nav-${tab}`).classList.add('active');
+    }
+
+    function getStatusStyle(status) {
+        status = (status || 'Working').toLowerCase();
+        switch(status) {
+            case 'maintenance': return 'background: rgba(255, 235, 59, 0.1); color: #fde047; border-color: #fde047;';
+            case 'hot': return 'background: rgba(255, 140, 0, 0.1); color: #ff8c00; border-color: #ff8c00; box-shadow: 0 0 10px rgba(255, 140, 0, 0.3);';
+            case 'discontinued': return 'background: #000; color: #fff; border-color: #334155;';
+            case 'patched': case 'risky': return 'background: rgba(239, 68, 68, 0.1); color: #ef4444; border-color: #ef4444;';
+            default: return 'background: rgba(16, 185, 129, 0.1); color: #10b981; border-color: #10b981;';
+        }
+    }
+
+    async function fetchData() {
+        const { data: scripts } = await supabaseClient.from('scripts').select('*').order('created_at', { ascending: false });
+        const { data: execs } = await supabaseClient.from('executors').select('*').order('created_at', { ascending: false });
+        render(scripts || [], execs || []);
+    }
+
+    function render(scripts, execs) {
+        document.getElementById("nav-auth").innerHTML = isAdmin ? `<button class="btn-login" onclick="logout()">Logout</button>` : `<button class="btn-login" onclick="openModal('login-modal')">Admin</button>`;
+        document.getElementById("add-script-btn").style.display = isAdmin ? "block" : "none";
+        document.getElementById("add-exec-btn").style.display = isAdmin ? "block" : "none";
+
+        document.getElementById("script-grid").innerHTML = scripts.map(s => `
+            <div class="card">
+                <img src="${s.img}" class="card-img" onerror="this.src='https://via.placeholder.com/300x150/111827/7e94ff?text=Script'">
+                <div class="card-content">
+                    <span class="badge" style="${getStatusStyle(s.status)}">${s.status || 'Working'}</span>
+                    <h3 style="margin-bottom:10px;">${s.title}</h3>
+                    <button class="btn-action" onclick="copyText('${encodeURIComponent(s.code)}', 'Script Copied!')">GET SCRIPT</button>
+                    ${isAdmin ? `<div class="admin-controls"><span style="color:var(--primary); cursor:pointer;" onclick="editScript(${JSON.stringify(s).replace(/"/g, '&quot;')})">[Edit]</span><span style="color:red; cursor:pointer;" onclick="deleteItem('scripts', ${s.id})">[Delete]</span></div>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById("exec-grid").innerHTML = execs.map(e => `
+            <div class="card">
+                <img src="${e.img}" class="card-img" onerror="this.src='https://via.placeholder.com/300x150/111827/7e94ff?text=Executor'">
+                <div class="card-content">
+                    <span class="badge" style="${getStatusStyle(e.status)}">${e.status || 'Working'}</span>
+                    <h3 style="margin-bottom:6px;">${e.name}</h3>
+                    <button class="btn-action" onclick="copyText('${e.link}', 'Link Copied!')">COPY LINK</button>
+                    <button class="btn-action btn-discord" onclick="copyText('${e.discord}', 'Discord Copied!')">COPY DISCORD</button>
+                    ${isAdmin ? `<div class="admin-controls"><span style="color:var(--primary); cursor:pointer;" onclick="editExec(${JSON.stringify(e).replace(/"/g, '&quot;')})">[Edit]</span><span style="color:red; cursor:pointer;" onclick="deleteItem('executors', ${e.id})">[Remove]</span></div>` : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function saveItem(table) {
+        const id = table === 'scripts' ? document.getElementById("edit-script-id").value : document.getElementById("edit-exec-id").value;
+        let p = table === 'scripts' ? 
+            { title: document.getElementById("new-title").value, img: document.getElementById("new-img").value, code: document.getElementById("new-code").value, status: document.getElementById("new-script-status").value } :
+            { name: document.getElementById("exec-name").value, img: document.getElementById("exec-img").value, link: document.getElementById("exec-link").value, discord: document.getElementById("exec-discord").value, platform: document.getElementById("exec-platform").value, status: document.getElementById("exec-status").value };
+
+        const { error } = id ? await supabaseClient.from(table).update(p).eq('id', id) : await supabaseClient.from(table).insert([p]);
+        if(!error) location.reload(); else alert("Error saving! Check Supabase columns.");
+    }
+
+    function editScript(s) {
+        document.getElementById("edit-script-id").value = s.id;
+        document.getElementById("new-title").value = s.title;
+        document.getElementById("new-img").value = s.img;
+        document.getElementById("new-code").value = s.code;
+        document.getElementById("new-script-status").value = s.status || "Working";
+        document.getElementById("script-modal-title").innerText = "Edit Script";
+        openModal('script-modal');
+    }
+
+    function editExec(e) {
+        document.getElementById("edit-exec-id").value = e.id;
+        document.getElementById("exec-name").value = e.name;
+        document.getElementById("exec-img").value = e.img;
+        document.getElementById("exec-link").value = e.link;
+        document.getElementById("exec-discord").value = e.discord;
+        document.getElementById("exec-platform").value = e.platform;
+        document.getElementById("exec-status").value = e.status || "Working";
+        document.getElementById("exec-modal-title").innerText = "Edit Executor";
+        openModal('exec-modal');
+    }
+
+    function handleAdminLogin() { if(document.getElementById("admin-key-input").value === MASTER_KEY) { localStorage.setItem("zep_admin", "true"); location.reload(); } }
+    async function deleteItem(t, id) { if(confirm("Permanently delete?")) { await supabaseClient.from(t).delete().eq('id', id); location.reload(); } }
+    function openModal(id) { document.getElementById(id).style.display="block"; document.getElementById("overlay").style.display="block"; }
+    function closeModals() { document.querySelectorAll(".modal").forEach(m=>m.style.display="none"); document.getElementById("overlay").style.display="none"; }
+    function logout() { localStorage.removeItem("zep_admin"); location.reload(); }
+    function copyText(v, m) { navigator.clipboard.writeText(decodeURIComponent(v)); showToast(m); }
+    function showToast(m) { const t = document.getElementById("toast"); t.style.opacity = "1"; t.innerText = m; setTimeout(()=>t.style.opacity="0", 2000); }
+    function filterItems() { const q = document.getElementById("global-search").value.toLowerCase(); document.querySelectorAll(".card").forEach(c => c.style.display = c.innerText.toLowerCase().includes(q) ? "flex" : "none"); }
+
+    fetchData();
+</script>
+</body>
+</html>
